@@ -37,6 +37,10 @@ export async function getCategoryData(slug: string) {
   } catch { return null; }
 }
 
+export async function getVideos() {
+  try { return await prisma.video.findMany({ orderBy: { publishedAt: 'desc' }, take: 50 }); } catch { return []; }
+}
+
 export async function getArticle(slug: string) {
   try {
     return await prisma.article.findUnique({ where: { slug }, include: { category: true, author: true } });
