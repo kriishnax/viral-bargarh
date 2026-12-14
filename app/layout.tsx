@@ -1,3 +1,4 @@
+// @ts-ignore -- Next.js handles CSS imports through its bundler.
 import './globals.css';
 import type { Metadata } from 'next';
 
