@@ -1,10 +1,35 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { jwtVerify } from 'jose';
-const secret = new TextEncoder().encode(process.env.AUTH_SECRET || 'development-only-secret-change-me');
+
+function getSecret() {
+  const value = process.env.AUTH_SECRET;
+  if (!value || value.length < 32) throw new Error('AUTH_SECRET is not configured securely.');
+  return new TextEncoder().encode(value);
+}
+
 export async function middleware(req: NextRequest) {
-  if (!req.nextUrl.pathname.startsWith('/admin') || req.nextUrl.pathname === '/admin/login') return NextResponse.next();
+  if (!req.nextUrl.pathname.startsWith('/admin') || req.nextUrl.pathname === '/admin/login') {
+    return NextResponse.next();
+  }
+
   const token = req.cookies.get('vb_admin_session')?.value;
   if (!token) return NextResponse.redirect(new URL('/admin/login', req.url));
-  try { await jwtVerify(token, secret); return NextResponse.next(); } catch { return NextResponse.redirect(new URL('/admin/login', req.url)); }
+
+  try {
+    const { payload } = await jwtVerify(token, getSecret(), {
+      algorithms: ['HS256'],
+      issuer: 'viral-bargarh',
+      audience: 'viral-bargarh-admin',
+    });
+    if (!payload.sub || !['ADMIN', 'EDITOR'].includes(String(payload.role))) {
+      throw new Error('Invalid role');
+    }
+    return NextResponse.next();
+  } catch {
+    const response = NextResponse.redirect(new URL('/admin/login', req.url));
+    response.cookies.delete('vb_admin_session');
+    return response;
+  }
 }
+
 export const config = { matcher: ['/admin/:path*'] };

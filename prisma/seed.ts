@@ -17,11 +17,16 @@ const categories = [
 ];
 
 async function main() {
-  const passwordHash = await bcrypt.hash('ChangeMe123!', 12);
+  const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const adminPassword = process.env.ADMIN_PASSWORD;
+  if (!adminEmail || !adminPassword || adminPassword.length < 14) {
+    throw new Error('Set ADMIN_EMAIL and ADMIN_PASSWORD (at least 14 characters) before running the seed.');
+  }
+  const passwordHash = await bcrypt.hash(adminPassword, 12);
   const admin = await prisma.user.upsert({
-    where: { email: 'admin@viralbargarh.com' },
-    update: {},
-    create: { name: 'Viral Bargarh Admin', email: 'admin@viralbargarh.com', passwordHash, role: Role.ADMIN },
+    where: { email: adminEmail },
+    update: { passwordHash, role: Role.ADMIN },
+    create: { name: 'Viral Bargarh Admin', email: adminEmail, passwordHash, role: Role.ADMIN },
   });
 
   const categoryMap: Record<string, string> = {};
@@ -66,12 +71,14 @@ async function main() {
     });
   }
 
-  await prisma.liveUpdate.createMany({ data: [
-    { textEn: 'Viral Bargarh digital newsroom is live.', textOr: 'ଭାଇରାଲ ବରଗଡ଼ ଡିଜିଟାଲ ନ୍ୟୁଜରୁମ ଲାଇଭ୍ ହୋଇଛି।' },
-    { textEn: 'Follow the latest verified local updates.', textOr: 'ସତ୍ୟାପିତ ସ୍ଥାନୀୟ ଅପଡେଟ୍ ପାଇଁ ଆମକୁ ଅନୁସରଣ କରନ୍ତୁ।' },
-  ] });
+  if ((await prisma.liveUpdate.count()) === 0) {
+    await prisma.liveUpdate.createMany({ data: [
+      { textEn: 'Viral Bargarh digital newsroom is live.', textOr: 'ଭାଇରାଲ ବରଗଡ଼ ଡିଜିଟାଲ ନ୍ୟୁଜରୁମ ଲାଇଭ୍ ହୋଇଛି।' },
+      { textEn: 'Follow the latest verified local updates.', textOr: 'ସତ୍ୟାପିତ ସ୍ଥାନୀୟ ଅପଡେଟ୍ ପାଇଁ ଆମକୁ ଅନୁସରଣ କରନ୍ତୁ।' },
+    ] });
+  }
 
-  console.log('Seed complete. Admin: admin@viralbargarh.com / ChangeMe123!');
+  console.log('Seed complete. Admin account configured from environment.');
 }
 
 main().finally(() => prisma.$disconnect());

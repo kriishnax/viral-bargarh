@@ -3,8 +3,8 @@ import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/auth';
 
 export async function GET(){
-  try { return NextResponse.json({videos:await prisma.video.findMany({orderBy:{publishedAt:'desc'}})}); }
-  catch { return NextResponse.json({videos:[]}); }
+  try { await requireAdmin(); return NextResponse.json({videos:await prisma.video.findMany({orderBy:{publishedAt:'desc'}})},{headers:{'Cache-Control':'no-store'}}); }
+  catch(e:any) { return NextResponse.json({error:e.message||'Failed'},{status:e.message==='UNAUTHORIZED'?401:500,headers:{'Cache-Control':'no-store'}}); }
 }
 
 export async function POST(req:Request){

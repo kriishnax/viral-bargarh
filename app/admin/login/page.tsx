@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 export default function Login() {
-  const [email, setEmail] = useState("admin@viralbargarh.com");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -11,14 +11,21 @@ export default function Login() {
     e.preventDefault();
     setBusy(true);
     setError("");
-    const r = await fetch("/api/auth/login", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
-    });
-    if (r.ok) router.push("/admin");
-    else setError((await r.json()).error || "Login failed");
-    setBusy(false);
+    try {
+      const r = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), password }),
+        credentials: "same-origin",
+      });
+      const result = await r.json().catch(() => ({}));
+      if (r.ok) router.replace("/admin");
+      else setError(result.error || "Invalid email or password");
+    } catch {
+      setError("Unable to sign in. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   }
   return (
     <main className="login-page">
@@ -49,7 +56,6 @@ export default function Login() {
           {error && <div className="form-error">{error}</div>}
           <button disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
         </form>
-        <small>First-run demo: admin@viralbargarh.com / ChangeMe123!</small>
       </div>
     </main>
   );

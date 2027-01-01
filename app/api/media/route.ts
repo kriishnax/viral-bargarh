@@ -43,15 +43,16 @@ function getStorageKey(publicUrl: string): string | null {
 // GET: Fetch media library
 export async function GET() {
   try {
+    await requireAdmin();
     const media = await prisma.media.findMany({
       orderBy: { createdAt: 'desc' },
       take: 100,
     });
 
-    return NextResponse.json({ media });
+    return NextResponse.json({ media }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('Media fetch error:', error);
-    return NextResponse.json({ media: [] });
+    return NextResponse.json({ error: 'Unable to fetch media' }, { status: error instanceof Error && error.message === 'UNAUTHORIZED' ? 401 : 500, headers: { 'Cache-Control': 'no-store' } });
   }
 }
 
@@ -117,9 +118,16 @@ export async function POST(req: Request) {
 
     // Support externally hosted image URLs
     if (suppliedUrl) {
+      let parsedUrl: URL;
+      try { parsedUrl = new URL(suppliedUrl); } catch {
+        return NextResponse.json({ error: 'Enter a valid image URL' }, { status: 400 });
+      }
+      if (parsedUrl.protocol !== 'https:') {
+        return NextResponse.json({ error: 'External media URLs must use HTTPS' }, { status: 400 });
+      }
       const name = String(
-        form.get('name') || suppliedUrl.split('/').pop() || 'Media'
-      );
+        form.get('name') || parsedUrl.pathname.split('/').pop() || 'Media'
+      ).slice(0, 180);
 
       const item = await prisma.media.create({
         data: {
