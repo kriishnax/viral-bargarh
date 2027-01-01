@@ -8,12 +8,17 @@ function getSecret() {
 }
 
 export async function middleware(req: NextRequest) {
-  if (!req.nextUrl.pathname.startsWith('/admin') || req.nextUrl.pathname === '/admin/login') {
+  if (!req.nextUrl.pathname.startsWith('/admin')) {
     return NextResponse.next();
   }
 
+  const isLoginPage = req.nextUrl.pathname === '/admin/login';
   const token = req.cookies.get('vb_admin_session')?.value;
-  if (!token) return NextResponse.redirect(new URL('/admin/login', req.url));
+  if (!token) {
+    return isLoginPage
+      ? NextResponse.next()
+      : NextResponse.redirect(new URL('/admin/login', req.url));
+  }
 
   try {
     const { payload } = await jwtVerify(token, getSecret(), {
@@ -24,8 +29,11 @@ export async function middleware(req: NextRequest) {
     if (!payload.sub || !['ADMIN', 'EDITOR'].includes(String(payload.role))) {
       throw new Error('Invalid role');
     }
-    return NextResponse.next();
+    return isLoginPage
+      ? NextResponse.redirect(new URL('/admin', req.url))
+      : NextResponse.next();
   } catch {
+    if (isLoginPage) return NextResponse.next();
     const response = NextResponse.redirect(new URL('/admin/login', req.url));
     response.cookies.delete('vb_admin_session');
     return response;

@@ -1,12 +1,10 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const router = useRouter();
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -17,9 +15,15 @@ export default function Login() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: email.trim(), password }),
         credentials: "same-origin",
+        cache: "no-store",
       });
       const result = await r.json().catch(() => ({}));
-      if (r.ok) router.replace("/admin");
+      if (r.ok) {
+        // A full navigation waits for the browser to commit the Set-Cookie
+        // header before the protected dashboard request reaches middleware.
+        window.location.assign("/admin");
+        return;
+      }
       else setError(result.error || "Invalid email or password");
     } catch {
       setError("Unable to sign in. Please try again.");
